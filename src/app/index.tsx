@@ -1,7 +1,8 @@
 
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  Image,
   StatusBar,
   StyleSheet,
   Text,
@@ -12,19 +13,77 @@ import {
 export default function HomeScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+
+  const cameraRef = useRef<CameraView>(null);
 
   async function openCamera() {
     if (!permission?.granted) {
       const result = await requestPermission();
       if (!result.granted) return;
     }
+    setPhotoUri(null);
     setCameraOpen(true);
+  }
+
+  async function capturePhoto() {
+    try {
+      const photo = await cameraRef.current?.takePictureAsync();
+
+      if (photo?.uri) {
+        setPhotoUri(photo.uri);
+      }
+    } catch (error) {
+      console.log('Photo capture failed:', error);
+    }
+  }
+
+  if (cameraOpen && photoUri) {
+    return (
+      <View style={styles.cameraScreen}>
+        <Text style={styles.previewTitle}>CAPTURED NOTE</Text>
+
+        <Image
+          source={{ uri: photoUri }}
+          style={styles.previewImage}
+          resizeMode="contain"
+        />
+
+        <TouchableOpacity
+          style={styles.captureButton}
+          onPress={() => setPhotoUri(null)}
+        >
+          <Text style={styles.buttonText}>RETAKE PHOTO</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => {
+            setPhotoUri(null);
+            setCameraOpen(false);
+          }}
+        >
+          <Text style={styles.buttonText}>GO BACK</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   if (cameraOpen) {
     return (
       <View style={styles.cameraScreen}>
-        <CameraView style={styles.cameraPreview} facing="back" />
+        <CameraView
+          ref={cameraRef}
+          style={styles.cameraPreview}
+          facing="back"
+        />
+
+        <TouchableOpacity
+          style={styles.captureButton}
+          onPress={capturePhoto}
+        >
+          <Text style={styles.buttonText}>CAPTURE NOTE</Text>
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.backButton}
@@ -140,15 +199,39 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   footer: { color: '#8993A5', fontSize: 12, marginTop: 35 },
-  cameraScreen: { flex: 1, backgroundColor: '#000000' },
-  cameraPreview: { flex: 1 },
+  cameraScreen: {
+    flex: 1,
+    backgroundColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cameraPreview: {
+    flex: 1,
+    width: '100%',
+  },
+  captureButton: {
+    backgroundColor: '#234A91',
+    padding: 18,
+    paddingHorizontal: 40,
+    borderRadius: 14,
+    marginBottom: 15,
+  },
   backButton: {
-    position: 'absolute',
-    bottom: 45,
-    alignSelf: 'center',
     backgroundColor: '#234A91',
     padding: 18,
     paddingHorizontal: 45,
     borderRadius: 14,
+    marginBottom: 35,
+  },
+  previewTitle: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginTop: 50,
+    marginBottom: 20,
+  },
+  previewImage: {
+    flex: 1,
+    width: '90%',
   },
 });
